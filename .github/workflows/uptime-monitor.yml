@@ -1,0 +1,49 @@
+name: Website Uptime Monitor
+
+on:
+  schedule:
+    # Runs every 30 minutes.
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    # Allows manually triggering a run from the Actions tab for testing.
+
+jobs:
+  check-website:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # status.json is gitignored, so we use the Actions cache to persist
+      # the last known status between scheduled runs instead of committing it.
+      # A run-specific key (with a restore-keys prefix) is used because a
+      # cache key can't be overwritten once it exists.
+      - name: Restore previous status
+        uses: actions/cache/restore@v4
+        with:
+          path: status.json
+          key: uptime-status-${{ github.run_id }}
+          restore-keys: |
+            uptime-status-
+
+      - name: Run uptime monitor
+        env:
+          WEBSITE_URL: ${{ secrets.WEBSITE_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python uptime_monitor.py
+
+      - name: Save updated status
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: status.json
+          key: uptime-status-${{ github.run_id }}
